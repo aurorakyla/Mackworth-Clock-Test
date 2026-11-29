@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mackworth Clock Test</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef1ef;--card:#fbfcfb;--ink:#1c2a29;--mute:#5d6e6c;--line:#cfd8d5;--acc:#0e6b66;--onacc:#fff;--warn:#b4561b;--good:#2f7d3a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a19;--card:#1a2523;--ink:#e6eeec;--mute:#93a5a2;--line:#2f3f3c;--acc:#4cc2b8;--onacc:#06201e;--warn:#f0a15f;--good:#7ac98a;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:1.1rem;font-weight:600;margin:0 0 10px}
+p{margin:0 0 12px}
+.sub{color:var(--mute);margin-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{display:block;font-weight:600;font-size:.92rem;margin:12px 0 4px}
+input,select{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+small{color:var(--mute);display:block;margin-top:4px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 18px;background:var(--acc);color:var(--onacc);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.hide{display:none}
+#clockwrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+svg{width:min(78vw,340px);height:auto}
+#resp{width:100%;max-width:340px;padding:18px;font-size:1.1rem}
+#status{color:var(--mute);font-size:.9rem;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:1.7rem;line-height:1.1}
+.stat span{color:var(--mute);font-size:.85rem}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+textarea{width:100%;height:120px;font:.75rem ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.ok{color:var(--good);font-weight:600}.no{color:var(--warn);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Mackworth Clock Test</h1>
+<p class="sub">Tes kewaspadaan (sustained attention) dengan rekap otomatis hits, misses, dan false alarms.</p>
+
+<section id="setup" class="card">
+  <h2>Pengaturan sesi</h2>
+  <div class="row">
+    <div><label for="pid">Kode peserta</label><input id="pid" placeholder="mis. P01"></div>
+    <div><label for="grp">Kelompok</label>
+      <select id="grp"><option value="Kontrol">Kontrol (tanpa notifikasi)</option><option value="Notifikasi">Notifikasi</option></select></div>
+  </div>
+  <div class="row">
+    <div><label for="dur">Durasi (menit)</label><input id="dur" type="number" min="1" max="30" value="5"></div>
+    <div><label for="ntg">Jumlah lompatan ganda</label><input id="ntg" type="number" min="3" max="60" value="12"></div>
+  </div>
+  <div id="notifbox" class="hide">
+    <label for="nt">Waktu bunyi notifikasi (detik, pisahkan koma)</label>
+    <input id="nt" value="60,150,230">
+    <small>Bunyi notifikasi diputar dari perangkat ini. Kalau kamu memakai notifikasi HP asli, kosongkan kolom ini dan catat waktunya sendiri.</small>
+  </div>
+  <p style="margin-top:14px"><small>Peserta menekan tombol (atau spasi) saat jarum melompat dua langkah sekaligus. Jawaban dihitung benar jika masuk dalam 2 detik setelah lompatan.</small></p>
+  <button id="start">Mulai tes</button>
+</section>
+
+<section id="test" class="card hide">
+  <div id="clockwrap">
+    <svg viewBox="-110 -110 220 220" aria-label="Jam">
+      <circle r="102" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <g id="marks"></g>
+      <line id="hand" x1="0" y1="8" x2="0" y2="-84" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/>
+      <circle r="5" fill="var(--acc)"/>
+    </svg>
+    <button id="resp">Lompatan ganda!</button>
+    <div id="status">Sisa waktu: <span id="left"></span></div>
+    <button class="ghost" id="abort">Hentikan</button>
+  </div>
+</section>
+
+<section id="result" class="card hide">
+  <h2 id="rtitle">Hasil</h2>
+  <div class="stats" id="stats"></div>
+  <details><summary>Detail tiap lompatan ganda</summary><div class="tw"><table id="dt"></table></div></details>
+  <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+    <button id="again">Peserta berikutnya</button>
+  </div>
+</section>
+
+<section id="rekap" class="card hide">
+  <h2>Rekap semua peserta</h2>
+  <div class="tw"><table id="rt"></table></div>
+  <label for="csv">Data CSV (salin lalu tempel ke Excel atau SPSS)</label>
+  <textarea id="csv" readonly></textarea>
+  <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+    <button id="copy">Salin CSV</button>
+    <button class="ghost" id="clear">Hapus rekap</button>
+  </div>
+  <small>Rekap tersimpan di browser perangkat ini. Pakai satu perangkat untuk semua peserta, atau salin CSV setiap selesai sesi.</small>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const WIN=2000, KEY="mackworth_rekap";
+let rows=[]; try{rows=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){rows=[]}
+let S=null, timer=null, audio=null;
+
+// jam: 60 tanda
+(function(){let g="";for(let i=0;i<60;i++){const a=i*6*Math.PI/180,r1=i%5?96:90,r2=100;
+g+=`<line x1="${Math.sin(a)*r1}" y1="${-Math.cos(a)*r1}" x2="${Math.sin(a)*r2}" y2="${-Math.cos(a)*r2}" stroke="var(--mute)" stroke-width="${i%5?1:2}"/>`}
+$("marks").innerHTML=g})();
+
+$("grp").onchange=()=>$("notifbox").classList.toggle("hide",$("grp").value!=="Notifikasi");
+
+function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;o.connect(g);g.connect(audio.destination);
+g.gain.setValueAtTime(.25,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.5);o.start();o.stop(audio.currentTime+.5)}catch(e){}}
+
+function schedule(total,n){const set=new Set();let tries=0;
+while(set.size<n&&tries<5000){tries++;const t=6+Math.floor(Math.random()*(total-9));
+let ok=true;for(const x of set){if(Math.abs(x-t)<7){ok=false;break}}if(ok)set.add(t)}
+return [...set].sort((a,b)=>a-b)}
+
+$("start").onclick=()=>{
+  const dur=Math.max(1,Math.min(30,+$("dur").value||5)), total=dur*60;
+  const n=Math.max(3,Math.min(Math.floor(total/8),+$("ntg").value||12));
+  const grp=$("grp").value;
+  const notifs=grp==="Notifikasi"?$("nt").value.split(",").map(s=>+s.trim()).filter(x=>x>0&&x<total).sort((a,b)=>a-b):[];
+  try{audio=new (window.AudioContext||window.webkitAudioContext)()}catch(e){audio=null}
+  const tg=schedule(total,n);
+  S={pid:$("pid").value.trim()||"P"+(rows.length+1),grp,dur,total,notifs,
+     targets:tg.map(t=>({tick:t,time:t*1000,hit:false,rt:null})),fa:0,faTimes:[],pos:0,i:0,ni:0,t0:0,done:false};
+  $("setup").classList.add("hide");$("result").classList.add("hide");$("test").classList.remove("hide");
+  setHand();
+  S.t0=performance.now();
+  timer=setInterval(loop,30);
+};
+
+function setHand(){$("hand").setAttribute("transform",`rotate(${S.pos*6})`)}
+
+function loop(){
+  const now=performance.now()-S.t0;
+  while(S.i<S.total&&now>=(S.i+1)*1000){S.i++;
+    const isT=S.targets.some(t=>t.tick===S.i);
+    S.pos=(S.pos+(isT?2:1))%60;setHand()}
+  while(S.ni<S.notifs.length&&now>=S.notifs[S.ni]*1000){beep();S.ni++}
+  $("left").textContent=fmt(Math.max(0,S.total*1000-now));
+  if(now>=S.total*1000+WIN)finish(false);
+}
+function fmt(ms){const s=Math.ceil(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+
+function respond(){
+  if(!S||S.done)return;
+  const now=performance.now()-S.t0;
+  const t=S.targets.find(t=>!t.hit&&now>=t.time&&now<=t.time+WIN);
+  if(t){t.hit=true;t.rt=Math.round(now-t.time)}else{S.fa++;S.faTimes.push(Math.round(now))}
+}
+$("resp").addEventListener("pointerdown",e=>{e.preventDefault();respond()});
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&S&&!S.done){e.preventDefault();respond()}});
+$("abort").onclick=()=>{if(confirm("Hentikan tes? Data sesi ini tidak disimpan.")){clearInterval(timer);S.done=true;audio&&audio.close&&audio.close();S=null;
+  $("test").classList.add("hide");$("setup").classList.remove("hide")}};
+
+function finish(){
+  clearInterval(timer);S.done=true;try{audio&&audio.close()}catch(e){}
+  const nT=S.targets.length,hits=S.targets.filter(t=>t.hit).length,misses=nT-hits;
+  const rts=S.targets.filter(t=>t.hit).map(t=>t.rt),mrt=rts.length?Math.round(rts.reduce((a,b)=>a+b,0)/rts.length):null;
+  const nonT=S.total-nT,cr=Math.max(0,nonT-S.fa);
+  const acc=Math.round((hits+cr)/S.total*1000)/10;
+  const near=S.targets.filter(t=>S.notifs.some(n=>t.time>=n*1000&&t.time<=n*1000+10000));
+  const nearHit=near.filter(t=>t.hit).length;
+  const r={pid:S.pid,kelompok:S.grp,durasi_menit:S.dur,lompatan_ganda:nT,hits,misses,false_alarms:S.fa,correct_rejections:cr,
+    hit_rate_persen:Math.round(hits/nT*1000)/10,akurasi_persen:acc,rt_rata2_ms:mrt===null?"":mrt,
+    target_dekat_notif:near.length,hits_dekat_notif:nearHit};
+  rows.push(r);try{localStorage.setItem(KEY,JSON.stringify(rows))}catch(e){}
+  show(r,S.targets,S.faTimes);S=null;
+}
+
+function show(r,targets,fa){
+  $("test").classList.add("hide");$("result").classList.remove("hide");
+  $("rtitle").textContent="Hasil "+r.pid+" ("+r.kelompok+")";
+  const items=[["Hits (benar)",r.hits],["Misses (terlewat)",r.misses],["False alarms (salah tekan)",r.false_alarms],
+    ["Hit rate",r.hit_rate_persen+"%"],["Rata-rata waktu reaksi",r.rt_rata2_ms===""?"-":r.rt_rata2_ms+" ms"],["Akurasi total",r.akurasi_persen+"%"]];
+  if(r.target_dekat_notif)items.push(["Hits dekat notifikasi (10 dtk)",r.hits_dekat_notif+" dari "+r.target_dekat_notif]);
+  $("stats").innerHTML=items.map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("dt").innerHTML="<tr><th>Detik</th><th>Hasil</th><th>RT (ms)</th></tr>"+
+    targets.map(t=>`<tr><td>${t.tick}</td><td class="${t.hit?"ok":"no"}">${t.hit?"Hit":"Miss"}</td><td>${t.rt??"-"}</td></tr>`).join("")+
+    (fa.length?`<tr><td colspan="3">False alarm pada detik: ${fa.map(x=>(x/1000).toFixed(1)).join(", ")}</td></tr>`:"");
+  renderRekap();
+}
+
+function renderRekap(){
+  if(!rows.length){$("rekap").classList.add("hide");return}
+  $("rekap").classList.remove("hide");
+  const cols=Object.keys(rows[0]);
+  $("rt").innerHTML="<tr>"+cols.map(c=>`<th>${c}</th>`).join("")+"</tr>"+rows.map(r=>"<tr>"+cols.map(c=>`<td>${r[c]}</td>`).join("")+"</tr>").join("");
+  $("csv").value=[cols.join(","),...rows.map(r=>cols.map(c=>JSON.stringify(r[c]??"")).join(","))].join("\n");
+}
+$("copy").onclick=async()=>{const ta=$("csv");try{await navigator.clipboard.writeText(ta.value);$("copy").textContent="Tersalin"}catch(e){ta.select();$("copy").textContent="Teks dipilih, salin manual"}
+  setTimeout(()=>$("copy").textContent="Salin CSV",2000)};
+$("clear").onclick=()=>{if(confirm("Hapus semua rekap peserta?")){rows=[];try{localStorage.removeItem(KEY)}catch(e){}renderRekap()}};
+$("again").onclick=()=>{$("result").classList.add("hide");$("setup").classList.remove("hide");$("pid").value=""};
+renderRekap();
+</script>
+</body>
+</html>
